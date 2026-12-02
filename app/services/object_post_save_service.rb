@@ -13,15 +13,22 @@
 #   end
 #
 class ObjectPostSaveService
+  Result = Struct.new(:success, :error, keyword_init: true) do
+    def success? = success
+  end
+
   def initialize(object, datastreams: ['descMetadata'])
     @object      = object
     @datastreams = datastreams
   end
 
   def call
+    error = preserve
+    return Result.new(success: false, error: error) if error
+
     enqueue_linked_data
     yield if block_given?
-    preserve
+    Result.new(success: true, error: nil)
   end
 
   private
@@ -36,6 +43,11 @@ class ObjectPostSaveService
   end
 
   def preserve
-    Preservation::Preservator.new(@object).preserve(@datastreams)
+    return nil if Preservation::Preservator.new(@object).preserve(@datastreams)
+
+    StandardError.new("Preservation of #{@object.alternate_id} failed (see preceding log lines)")
+  rescue StandardError => e
+    Rails.logger.error "Preservation failed for #{@object.alternate_id}: #{e.class}: #{e.message}"
+    e
   end
 end

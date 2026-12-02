@@ -83,27 +83,20 @@ module Preservation
     def preserve(datastreams = nil)
       create_moab_dirs
 
-      saved = attributes_writer.write_attributes
-      return false unless saved
+      created = true            # still nil if create_moab_dirs raised
 
-      dslist = [attributes_writer.attributes_path]
-
-      if datastreams.present?
-        datastreams.each do |ds|
-          saved = attributes_writer.write_datastream(ds, object.attached_files[ds])
-          return false unless saved
-
-          dslist << attributes_writer.datastream_path(ds)
-        end
-      end
-
-      manifest_manager.create_or_update(dslist)
+      ok = write_metadata_and_manifests(datastreams)
+      remove_incomplete_version_dir unless ok
+      ok
+    rescue StandardError
+      remove_incomplete_version_dir if created
+      raise
     end
 
     # preserve_assets
     def preserve_assets(changes)
       create_moab_dirs
-      attributes_writer.write_attributes
+      return false unless attributes_writer.write_attributes
       changes[:modified] ||= {}
       changes[:modified]['metadata'] = [attributes_writer.attributes_path]
 
@@ -145,6 +138,30 @@ module Preservation
 
     def manifest_manager
       @manifest_manager ||= ManifestManager.new(object, version)
+    end
+
+    def remove_incomplete_version_dir
+      dir = version_path(object.alternate_id, version)
+      return unless File.directory?(dir)
+      return if File.exist?(File.join(manifest_path(object.alternate_id, version), 'manifestInventory.xml'))
+
+      Rails.logger.warn "Removing incomplete Moab version dir #{dir}"
+      FileUtils.remove_dir(dir, force: true)
+    rescue StandardError => e
+      Rails.logger.error "Could not clean up #{dir}: #{e.message}"
+    end
+
+    def write_metadata_and_manifests(datastreams)
+      return false unless attributes_writer.write_attributes
+
+      dslist = [attributes_writer.attributes_path]
+      Array(datastreams).each do |ds|
+        return false unless attributes_writer.write_datastream(ds, object.attached_files[ds])
+
+        dslist << attributes_writer.datastream_path(ds)
+      end
+
+      manifest_manager.create_or_update(dslist)
     end
   end
 end

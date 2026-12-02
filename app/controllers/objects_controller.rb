@@ -301,18 +301,31 @@ class ObjectsController < BaseObjectsController
     result = ObjectSaveService.new(@object).call
 
     if result.success?
-      ObjectPostSaveService.new(@object).call do
+      post_save = ObjectPostSaveService.new(@object).call do
         warn_if_has_duplicates(@object)
         record_version_committer(@object, current_user)
         create_reader_group if @object.collection?
       end
-      after_create_success(@object, @warnings)
+
+      if post_save.success?
+        after_create_success(@object, @warnings)
+      else
+        rollback_created_object(post_save.error)
+      end
     else
       handle_create_save_failure(result.error)
     end
   rescue DRI::SolrBadRequest => e
     flash[:alert] = t('dri.flash.alert.invalid_object', error: e.details)
     redirect_back(fallback_location: root_path)
+  end
+
+  # A new object with no valid Moab version breaks every later upload, so
+  # remove it and report the failure rather than leaving it half-created.
+  def rollback_created_object(error)
+    Rails.logger.error "Rolling back new object #{@object.alternate_id}: #{error&.message}"
+    @object.destroy
+    handle_create_save_failure(error)
   end
 
   def handle_create_save_failure(error)
