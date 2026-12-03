@@ -16,7 +16,7 @@ module DriApp
     # Application configuration should go into files in config/initializers
     # -- all .rb files in that directory are automatically loaded.
     # Initialize configuration defaults for originally generated Rails version.
-    config.load_defaults 8.0
+    config.load_defaults 8.1
     #config.autoloader = :classic
 
     overrides = "#{Rails.root}/app/overrides"
@@ -90,5 +90,7 @@ module DriApp
     # Version of your assets, change this if you want to expire all your assets
     config.assets.version = '1.0'
     config.assets.precompile += %w( *.png *.jpg *.jpeg *.gif )
+
+    config.assets.unknown_asset_fallback = false
   end
 end
