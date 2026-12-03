@@ -81,7 +81,7 @@ module DRI::OaiProvider
     end
 
     def collection_document
-      @collection_document || load_collection_document
+      @collection_document ||= load_collection_document
     end
 
     def load_collection_document
