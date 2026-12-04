@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 module DRI::OaiProvider
   class AncestorSet < BlacklightOaiProvider::SolrSet
+    SET_FORMAT = /\A[\w\-]+(:[\w\-]+)?\z/
 
     def self.all
       return if @fields.nil?
@@ -40,9 +41,9 @@ module DRI::OaiProvider
 
     def solr_filter
       if @label == "collection"
-         "#{@solr_field}:\"#{@value.split(':').last}\""
+        %(#{@solr_field}:"#{escape_phrase(@value.to_s.split(':').last.to_s)}")
       else
-        "{!join from=id to=ancestor_id_ssim}setspec_ssim:#{@label}"
+        %({!join from=id to=ancestor_id_ssim}setspec_ssim:"#{escape_phrase(@label)}")
       end
     end
 
@@ -74,14 +75,20 @@ module DRI::OaiProvider
     private
 
     def initialize(spec)
+      raise OAI::ArgumentException.new unless spec.to_s.match?(SET_FORMAT)
+
       @label, @value = spec.split(':', 2)
-      config = self.class.field_config_for(label)
+      config = self.class.field_config_for(label) || {}
       @solr_field = config[:solr_field]
       @description = config[:description]
     end
 
     def collection_document
       @collection_document ||= load_collection_document
+    end
+
+    def escape_phrase(str)
+      str.gsub(/["\\]/) { |m| "\\#{m}" }
     end
 
     def load_collection_document
