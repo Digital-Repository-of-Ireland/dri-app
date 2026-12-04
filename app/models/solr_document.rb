@@ -245,7 +245,7 @@ class SolrDocument
   def fallback_licenced_attribute(name)
     return nil if name.blank?
 
-    OpenStruct.new(name: name, url: nil, description: nil, logo: nil)
+    OpenStruct.new(name: name, url: nil, description: nil, logo: nil, label: name)
   end
 
   def find_metadata_matches

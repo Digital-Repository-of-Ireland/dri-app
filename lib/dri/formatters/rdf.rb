@@ -138,15 +138,16 @@ module DRI::Formatters
       licence = @object_doc.licence
       return unless licence
 
-      value = licence.respond_to?(:label) ? licence.label : licence.first 
-      graph << [uri, RDF::Vocab::DC.license, value]
+      value = licence.label
+      object = value.to_s.match?(%r{\Ahttps?://}) ? RDF::URI(value) : value
+      graph << [uri, RDF::Vocab::DC.license, value] if value.present?
     end
 
     def add_copyright
       copyright = @object_doc.copyright
       return unless copyright
       value = copyright.name == 'In Copyright' ? copyright.name : copyright.url
-      graph << [uri, RDF::Vocab::PROV.Copyright, value]
+      graph << [uri, RDF::Vocab::PROV.Copyright, value] if value.present?
     end
 
     def add_metadata

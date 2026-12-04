@@ -38,7 +38,10 @@ class IiifController < ApplicationController
       manifest = yield
 
       respond_to do |format|
-        format.html  { @manifest = JSON.pretty_generate(manifest) }
+        format.html do
+          @manifest = JSON.pretty_generate(manifest)
+          render :manifest
+        end
         format.json  { render json: manifest, content_type: 'application/ld+json' }
       end
     end
